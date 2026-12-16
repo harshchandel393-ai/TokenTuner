@@ -5,26 +5,17 @@ export type Provider = (typeof providers)[number];
 export type ModelTier = "flagship" | "mid-tier" | "smallest";
 
 export interface ModelOption {
-  // Internal catalog key. Never send this directly to a provider.
   id: string;
-
-  // Actual provider API model ID. Null means not verified.
   apiModelId: string | null;
-
   name: string;
   provider: Provider;
   tier: ModelTier;
-
-  // Standard/off-peak cache-miss input and output prices.
   inputPricePerMillion: number | null;
   outputPricePerMillion: number | null;
-
-  // Optional provider-specific pricing conditions.
-  cachedInputPricePerMillion?: number | null;
-  peakInputPricePerMillion?: number | null;
-  peakCachedInputPricePerMillion?: number | null;
-  peakOutputPricePerMillion?: number | null;
-
+  cachedInputPricePerMillion: number | null;
+  peakInputPricePerMillion: number | null;
+  peakCachedInputPricePerMillion: number | null;
+  peakOutputPricePerMillion: number | null;
   currency: "USD";
   sourceUrl: string;
   pricingVerifiedAt: string | null;
@@ -32,16 +23,25 @@ export interface ModelOption {
   pricingNotes?: string;
 }
 
-const DATE = "2026-12-16";
+const DATE = "2026-12-17";
 
 const URLS = {
-  openai: "https://developers.openai.com/api/docs/models",
-  anthropic: "https://platform.claude.com/docs/en/models/overview",
-  google: "https://cloud.google.com/model-garden/pricing",
+  openai: "https://developers.openai.com/api/docs/pricing",
+  anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
+  google: "https://ai.google.dev/gemini-api/docs/pricing",
   mistral: "https://docs.mistral.ai/inference/pricing",
   deepseek: "https://api-docs.deepseek.com/quick_start/pricing/",
   together: "https://www.together.ai/pricing",
 };
+
+interface ModelOptions {
+  verified?: boolean;
+  cachedInput?: number | null;
+  peakInput?: number | null;
+  peakCachedInput?: number | null;
+  peakOutput?: number | null;
+  pricingNotes?: string;
+}
 
 function createModel(
   id: string,
@@ -52,16 +52,15 @@ function createModel(
   input: number | null,
   output: number | null,
   sourceUrl: string,
-  options: {
-    cachedInput?: number | null;
-    peakInput?: number | null;
-    peakCachedInput?: number | null;
-    peakOutput?: number | null;
-    pricingNotes?: string;
-  } = {},
+  options: ModelOptions = {},
 ): ModelOption {
+  // A model is active only when explicitly verified.
   const verified =
-    apiModelId !== null && input !== null && output !== null;
+    options.verified === true &&
+    apiModelId !== null &&
+    apiModelId.trim().length > 0 &&
+    input !== null &&
+    output !== null;
 
   return {
     id,
@@ -95,6 +94,12 @@ export const modelCatalog: ModelOption[] = [
     8,
     40,
     URLS.openai,
+    {
+      verified: true,
+      cachedInput: 0.4,
+      pricingNotes:
+        "Official cached input: $0.40/MTok. Cache-write charges are excluded.",
+    },
   ),
   createModel(
     "openai-sol",
@@ -105,6 +110,12 @@ export const modelCatalog: ModelOption[] = [
     2,
     10,
     URLS.openai,
+    {
+      verified: true,
+      cachedInput: 0.1,
+      pricingNotes:
+        "Official cached input: $0.10/MTok. Cache-write charges are excluded.",
+    },
   ),
   createModel(
     "openai-terra",
@@ -115,6 +126,12 @@ export const modelCatalog: ModelOption[] = [
     1,
     5,
     URLS.openai,
+    {
+      verified: true,
+      cachedInput: 0.05,
+      pricingNotes:
+        "Official cached input: $0.05/MTok. Cache-write charges are excluded.",
+    },
   ),
   createModel(
     "openai-luna",
@@ -125,6 +142,12 @@ export const modelCatalog: ModelOption[] = [
     0.1,
     0.5,
     URLS.openai,
+    {
+      verified: true,
+      cachedInput: 0.01,
+      pricingNotes:
+        "Official cached input: $0.01/MTok. Cache-write charges are excluded.",
+    },
   ),
 
   // Anthropic
@@ -137,6 +160,12 @@ export const modelCatalog: ModelOption[] = [
     8,
     40,
     URLS.anthropic,
+    {
+      verified: true,
+      cachedInput: 0.2,
+      pricingNotes:
+        "Official cache-hit price: $0.20/MTok. Cache-write charges depend on duration and are excluded.",
+    },
   ),
   createModel(
     "anthropic-opus",
@@ -147,6 +176,12 @@ export const modelCatalog: ModelOption[] = [
     4,
     20,
     URLS.anthropic,
+    {
+      verified: true,
+      cachedInput: 0.2,
+      pricingNotes:
+        "Official cache-hit price: $0.20/MTok. Cache-write charges depend on duration and are excluded.",
+    },
   ),
   createModel(
     "anthropic-sonnet",
@@ -157,6 +192,12 @@ export const modelCatalog: ModelOption[] = [
     2,
     10,
     URLS.anthropic,
+    {
+      verified: true,
+      cachedInput: 0.1,
+      pricingNotes:
+        "Official cache-hit price: $0.10/MTok. Cache-write charges depend on duration and are excluded.",
+    },
   ),
   createModel(
     "anthropic-haiku",
@@ -168,18 +209,20 @@ export const modelCatalog: ModelOption[] = [
     0.5,
     URLS.anthropic,
     {
+      verified: true,
+      cachedInput: 0.01,
       pricingNotes:
-        "Starting rates. Higher input-token volumes can have different pricing.",
+        "Official cache-hit price: $0.01/MTok. Cache-write charges depend on duration and are excluded.",
     },
   ),
 
   // Google Gemini
-  // API IDs are deliberately null until verified against the
-  // Gemini API model catalogue. These entries are not calculator-ready.
+  // Candidate entries are intentionally unavailable until
+  // direct Gemini API model IDs and pricing are verified.
   createModel(
     "google-gemini-neon-candidate",
     null,
-    "Gemini 4 Neon (candidate)",
+    "Gemini flagship (candidate)",
     "google",
     "flagship",
     null,
@@ -187,13 +230,13 @@ export const modelCatalog: ModelOption[] = [
     URLS.google,
     {
       pricingNotes:
-        "Google Cloud Model Garden pricing is listed, but the direct Gemini API model ID has not been verified.",
+        "Direct Gemini API model ID and pricing have not been verified.",
     },
   ),
   createModel(
     "google-gemini-hydrogen-candidate",
     null,
-    "Gemini 4 Hydrogen (candidate)",
+    "Gemini mid-tier (candidate)",
     "google",
     "mid-tier",
     null,
@@ -201,13 +244,13 @@ export const modelCatalog: ModelOption[] = [
     URLS.google,
     {
       pricingNotes:
-        "Google Cloud Model Garden pricing is listed, but the direct Gemini API model ID has not been verified.",
+        "Direct Gemini API model ID and pricing have not been verified.",
     },
   ),
   createModel(
     "google-gemini-carbon-candidate",
     null,
-    "Gemini 4 Carbon (candidate)",
+    "Gemini smallest (candidate)",
     "google",
     "smallest",
     null,
@@ -215,21 +258,26 @@ export const modelCatalog: ModelOption[] = [
     URLS.google,
     {
       pricingNotes:
-        "Google Cloud Model Garden pricing is listed, but the direct Gemini API model ID has not been verified.",
+        "Direct Gemini API model ID and pricing have not been verified.",
     },
   ),
 
   // Mistral
   createModel(
     "mistral-large-4",
-    "mistral-large-4-0",
+    "mistral-large-4",
     "Mistral Large 4",
     "mistral",
     "flagship",
     0.7,
     2.1,
     URLS.mistral,
-    { cachedInput: 0.07 },
+    {
+      verified: true,
+      cachedInput: 0.07,
+      pricingNotes:
+        "Official cached input: $0.07/MTok.",
+    },
   ),
   createModel(
     "mistral-small-4",
@@ -240,7 +288,12 @@ export const modelCatalog: ModelOption[] = [
     0.15,
     0.6,
     URLS.mistral,
-    { cachedInput: 0.015 },
+    {
+      verified: true,
+      cachedInput: 0.015,
+      pricingNotes:
+        "Official cached input: $0.015/MTok.",
+    },
   ),
   createModel(
     "ministral-3b",
@@ -251,6 +304,12 @@ export const modelCatalog: ModelOption[] = [
     0.1,
     0.1,
     URLS.mistral,
+    {
+      verified: true,
+      cachedInput: 0.01,
+      pricingNotes:
+        "Official cached input: $0.01/MTok.",
+    },
   ),
 
   // DeepSeek
@@ -264,12 +323,13 @@ export const modelCatalog: ModelOption[] = [
     1.98,
     URLS.deepseek,
     {
+      verified: true,
       cachedInput: 0.022,
       peakInput: 1.32,
       peakCachedInput: 0.044,
       peakOutput: 3.96,
       pricingNotes:
-        "Off-peak rates are the baseline. Peak rates apply Monday-Friday during 01:00-04:00 and 06:00-10:00 UTC, excluding Chinese public holidays.",
+        "Off-peak cache-hit: $0.022/MTok. Peak cache-hit: $0.044/MTok. Off-peak and peak prices vary by provider schedule.",
     },
   ),
   createModel(
@@ -282,12 +342,13 @@ export const modelCatalog: ModelOption[] = [
     0.6,
     URLS.deepseek,
     {
+      verified: true,
       cachedInput: 0.003,
       peakInput: 0.3,
       peakCachedInput: 0.006,
       peakOutput: 1.2,
       pricingNotes:
-        "Off-peak rates are the baseline. Peak rates apply Monday-Friday during 01:00-04:00 and 06:00-10:00 UTC, excluding Chinese public holidays.",
+        "Off-peak cache-hit: $0.003/MTok. Peak cache-hit: $0.006/MTok. Off-peak and peak prices vary by provider schedule.",
     },
   ),
 
@@ -301,5 +362,20 @@ export const modelCatalog: ModelOption[] = [
     0.17,
     0.25,
     URLS.together,
+    {
+      verified: true,
+      pricingNotes:
+        "Together AI listed input at $0.17/MTok and output at $0.25/MTok. Cached-input pricing is not included.",
+    },
   ),
 ];
+
+export const activeModels = modelCatalog.filter(
+  (model) => model.status === "active",
+);
+
+export function getActiveModelsForProvider(provider: Provider) {
+  return activeModels.filter(
+    (model) => model.provider === provider,
+  );
+}

@@ -44,3 +44,13 @@ model PriceAlertSubscriber {
   email     String   @unique
   createdAt DateTime @default(now())
 }
+
+
+model AiUsageDaily {
+  day           DateTime @id @db.Date
+  reservedSpend Decimal  @default(0) @db.Decimal(10, 6)
+  requestCount  Int      @default(0)
+  inputTokens   BigInt   @default(0)
+  outputTokens  BigInt   @default(0)
+  updatedAt     DateTime @updatedAt
+}
