@@ -63,32 +63,25 @@ describe("model catalog", () => {
     }
   });
 
-  it("has all three tiers for providers with verified tier coverage", () => {
+  it("has complete verified tier coverage for OpenAI", () => {
     const expectedTiers: ModelTier[] = [
       "flagship",
       "mid-tier",
       "smallest",
     ];
 
-    const providersWithCompleteTiers = [
-      "openai",
-      "anthropic",
-    ] as const;
+    const tiers = new Set(
+      modelCatalog
+        .filter(
+          (model) =>
+            model.provider === "openai" &&
+            model.status === "active",
+        )
+        .map((model) => model.tier),
+    );
 
-    for (const provider of providersWithCompleteTiers) {
-      const tiers = new Set(
-        modelCatalog
-          .filter(
-            (model) =>
-              model.provider === provider &&
-              model.status === "active",
-          )
-          .map((model) => model.tier),
-      );
-
-      for (const tier of expectedTiers) {
-        expect(tiers.has(tier)).toBe(true);
-      }
+    for (const tier of expectedTiers) {
+      expect(tiers.has(tier)).toBe(true);
     }
   });
 
@@ -101,5 +94,48 @@ describe("model catalog", () => {
       expect(model.apiModelId).not.toBeNull();
       expect(model.apiModelId?.trim()).toBeTruthy();
     }
+  });
+
+  it("keeps unverified models unavailable", () => {
+    const unverifiedModels = modelCatalog.filter(
+      (model) => model.status === "verify",
+    );
+
+    for (const model of unverifiedModels) {
+      expect(model.pricingVerifiedAt).toBeNull();
+    }
+  });
+
+  it("keeps Google candidate models out of active pricing", () => {
+    const googleModels = modelCatalog.filter(
+      (model) => model.provider === "google",
+    );
+
+    expect(googleModels.length).toBeGreaterThan(0);
+
+    for (const model of googleModels) {
+      expect(model.status).toBe("verify");
+      expect(model.apiModelId).toBeNull();
+      expect(model.inputPricePerMillion).toBeNull();
+      expect(model.outputPricePerMillion).toBeNull();
+    }
+  });
+
+  it("does not assign a cached-input price to Mistral Small 4", () => {
+    const model = modelCatalog.find(
+      (item) => item.id === "mistral-small-4",
+    );
+
+    expect(model).toBeDefined();
+    expect(model?.cachedInputPricePerMillion).toBeNull();
+  });
+
+  it("keeps Haiku unavailable until prompt-length pricing is supported", () => {
+    const model = modelCatalog.find(
+      (item) => item.id === "anthropic-haiku",
+    );
+
+    expect(model).toBeDefined();
+    expect(model?.status).toBe("verify");
   });
 });

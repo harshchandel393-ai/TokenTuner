@@ -23,7 +23,7 @@ export interface ModelOption {
   pricingNotes?: string;
 }
 
-const DATE = "2026-12-17";
+const DATE = "2026-12-18";
 
 const URLS = {
   openai: "https://developers.openai.com/api/docs/pricing",
@@ -31,7 +31,7 @@ const URLS = {
   google: "https://ai.google.dev/gemini-api/docs/pricing",
   mistral: "https://docs.mistral.ai/inference/pricing",
   deepseek: "https://api-docs.deepseek.com/quick_start/pricing/",
-  together: "https://www.together.ai/pricing",
+  together: "https://www.together.ai/models/qwen3-5-9b",
 };
 
 interface ModelOptions {
@@ -54,7 +54,6 @@ function createModel(
   sourceUrl: string,
   options: ModelOptions = {},
 ): ModelOption {
-  // A model is active only when explicitly verified.
   const verified =
     options.verified === true &&
     apiModelId !== null &&
@@ -84,7 +83,7 @@ function createModel(
 }
 
 export const modelCatalog: ModelOption[] = [
-  // OpenAI
+  // OpenAI — Standard, short-context pricing.
   createModel(
     "openai-astra",
     "gpt-6.3-astra",
@@ -98,7 +97,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.4,
       pricingNotes:
-        "Official cached input: $0.40/MTok. Cache-write charges are excluded.",
+        "Standard short-context rates per 1M tokens. Cached input is $0.40. Cache-write charges are excluded. Requests above 272K input tokens use different long-context rates.",
     },
   ),
   createModel(
@@ -114,7 +113,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.1,
       pricingNotes:
-        "Official cached input: $0.10/MTok. Cache-write charges are excluded.",
+        "Standard short-context rates per 1M tokens. Cached input is $0.10. Cache-write charges are excluded. Requests above 272K input tokens use different long-context rates.",
     },
   ),
   createModel(
@@ -130,7 +129,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.05,
       pricingNotes:
-        "Official cached input: $0.05/MTok. Cache-write charges are excluded.",
+        "Standard short-context rates per 1M tokens. Cached input is $0.05. Cache-write charges are excluded. Requests above 272K input tokens use different long-context rates.",
     },
   ),
   createModel(
@@ -146,7 +145,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.01,
       pricingNotes:
-        "Official cached input: $0.01/MTok. Cache-write charges are excluded.",
+        "Standard short-context rates per 1M tokens. Cached input is $0.01. Cache-write charges are excluded. Requests above 272K input tokens use different long-context rates.",
     },
   ),
 
@@ -164,7 +163,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.2,
       pricingNotes:
-        "Official cache-hit price: $0.20/MTok. Cache-write charges depend on duration and are excluded.",
+        "Base input/output rates: $8/$40 per MTok. Cache reads: $0.20/MTok. Cache-write charges depend on duration and are excluded.",
     },
   ),
   createModel(
@@ -180,7 +179,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.2,
       pricingNotes:
-        "Official cache-hit price: $0.20/MTok. Cache-write charges depend on duration and are excluded.",
+        "Base input/output rates: $4/$20 per MTok. Cache reads: $0.20/MTok. Cache-write charges depend on duration and are excluded.",
     },
   ),
   createModel(
@@ -196,7 +195,7 @@ export const modelCatalog: ModelOption[] = [
       verified: true,
       cachedInput: 0.1,
       pricingNotes:
-        "Official cache-hit price: $0.10/MTok. Cache-write charges depend on duration and are excluded.",
+        "Base input/output rates: $2/$10 per MTok. Cache reads: $0.10/MTok. Cache-write charges depend on duration and are excluded.",
     },
   ),
   createModel(
@@ -209,16 +208,16 @@ export const modelCatalog: ModelOption[] = [
     0.5,
     URLS.anthropic,
     {
-      verified: true,
+      verified: false,
       cachedInput: 0.01,
       pricingNotes:
-        "Official cache-hit price: $0.01/MTok. Cache-write charges depend on duration and are excluded.",
+        "IMPORTANT: These base rates apply only to prompts up to 100K tokens. Above 100K tokens, input is $0.50/MTok, output is $2.50/MTok, and cache reads are $0.05/MTok. Kept in verify status until the cost engine supports this threshold.",
     },
   ),
 
   // Google Gemini
-  // Candidate entries are intentionally unavailable until
-  // direct Gemini API model IDs and pricing are verified.
+  // Candidates are intentionally unavailable until exact API IDs
+  // and their pricing are independently verified.
   createModel(
     "google-gemini-neon-candidate",
     null,
@@ -230,7 +229,7 @@ export const modelCatalog: ModelOption[] = [
     URLS.google,
     {
       pricingNotes:
-        "Direct Gemini API model ID and pricing have not been verified.",
+        "Candidate only. Exact API model ID and pricing have not been verified. Not available for cost calculations.",
     },
   ),
   createModel(
@@ -244,7 +243,7 @@ export const modelCatalog: ModelOption[] = [
     URLS.google,
     {
       pricingNotes:
-        "Direct Gemini API model ID and pricing have not been verified.",
+        "Candidate only. Exact API model ID and pricing have not been verified. Not available for cost calculations.",
     },
   ),
   createModel(
@@ -258,11 +257,13 @@ export const modelCatalog: ModelOption[] = [
     URLS.google,
     {
       pricingNotes:
-        "Direct Gemini API model ID and pricing have not been verified.",
+        "Candidate only. Exact API model ID and pricing have not been verified. Not available for cost calculations.",
     },
   ),
 
   // Mistral
+  // Base prices are documented, but these entries remain in verify
+  // until the exact API identifiers are confirmed against model docs.
   createModel(
     "mistral-large-4",
     "mistral-large-4",
@@ -273,10 +274,10 @@ export const modelCatalog: ModelOption[] = [
     2.1,
     URLS.mistral,
     {
-      verified: true,
+      verified: false,
       cachedInput: 0.07,
       pricingNotes:
-        "Official cached input: $0.07/MTok.",
+        "Official listed base rates: $0.70 input and $2.10 output per MTok; cached input $0.07. Exact API model ID still requires independent verification.",
     },
   ),
   createModel(
@@ -289,10 +290,10 @@ export const modelCatalog: ModelOption[] = [
     0.6,
     URLS.mistral,
     {
-      verified: true,
-      cachedInput: 0.015,
+      verified: false,
+      cachedInput: null,
       pricingNotes:
-        "Official cached input: $0.015/MTok.",
+        "Official listed base rates: $0.15 input and $0.60 output per MTok. Official pricing page currently shows no cached-input rate. Exact API model ID requires independent verification.",
     },
   ),
   createModel(
@@ -305,10 +306,10 @@ export const modelCatalog: ModelOption[] = [
     0.1,
     URLS.mistral,
     {
-      verified: true,
-      cachedInput: 0.01,
+      verified: false,
+      cachedInput: null,
       pricingNotes:
-        "Official cached input: $0.01/MTok.",
+        "Official listed base rates: $0.10 input and $0.10 output per MTok. No cached-input rate listed. Exact API model ID requires independent verification.",
     },
   ),
 
@@ -329,7 +330,7 @@ export const modelCatalog: ModelOption[] = [
       peakCachedInput: 0.044,
       peakOutput: 3.96,
       pricingNotes:
-        "Off-peak cache-hit: $0.022/MTok. Peak cache-hit: $0.044/MTok. Off-peak and peak prices vary by provider schedule.",
+        "Off-peak: input $0.66, cached input $0.022, output $1.98 per MTok. Peak: input $1.32, cached input $0.044, output $3.96. Actual billing depends on provider peak/off-peak schedule.",
     },
   ),
   createModel(
@@ -348,11 +349,11 @@ export const modelCatalog: ModelOption[] = [
       peakCachedInput: 0.006,
       peakOutput: 1.2,
       pricingNotes:
-        "Off-peak cache-hit: $0.003/MTok. Peak cache-hit: $0.006/MTok. Off-peak and peak prices vary by provider schedule.",
+        "Off-peak: input $0.15, cached input $0.003, output $0.60 per MTok. Peak: input $0.30, cached input $0.006, output $1.20. Actual billing depends on provider peak/off-peak schedule.",
     },
   ),
 
-  // Together AI — hosted open-weight model
+  // Together AI
   createModel(
     "together-qwen-3-5-9b",
     "Qwen/Qwen3.5-9B",
@@ -365,7 +366,7 @@ export const modelCatalog: ModelOption[] = [
     {
       verified: true,
       pricingNotes:
-        "Together AI listed input at $0.17/MTok and output at $0.25/MTok. Cached-input pricing is not included.",
+        "Together AI listed input at $0.17/MTok and output at $0.25/MTok. Cached-input pricing is not listed in the model page.",
     },
   ),
 ];
