@@ -1,136 +1,228 @@
-﻿# TokenTuner Architecture
+﻿# TokenTuner — Architecture
 
-## 1. System Overview
+## 1. Overview
 
-TokenTuner is a workload-based LLM cost intelligence application. Users configure AI workloads manually or submit natural-language descriptions for AI-assisted workload extraction.
+TokenTuner is a Next.js application for estimating LLM workload costs and identifying supported optimization opportunities.
 
-The application separates AI-assisted data extraction from deterministic cost calculations.
+The architecture separates user input, validation, model metadata, deterministic cost calculations and AI-assisted workload extraction.
 
-## 2. Main Components
+AI is used to interpret natural-language workload descriptions. It does not calculate final workload costs.
+
+## 2. High-Level Components
 
 ### Frontend
-- Next.js App Router and React.
-- TypeScript and Tailwind CSS.
-- Workload configuration and validation UI.
-- AI suggestion review and editing flow.
-- Browser-based workload persistence.
 
-### Validation
-- Zod schemas define supported providers, task types, quality requirements, and workload fields.
-- AI responses are validated independently before being returned to the frontend.
-- Invalid providers, models, numeric values, and unexpected properties are rejected.
+- Next.js and React provide the application interface.
+- TypeScript provides static type checking.
+- Tailwind CSS handles styling.
+- Workload configuration is validated before cost analysis.
+- Browser storage persists workload configuration locally.
+
+### Validation Layer
+
+Zod schemas validate:
+
+- Workload configuration.
+- AI-generated intake responses.
+- Provider and model selections.
+- Numeric workload assumptions.
+
+AI-generated values are treated as suggestions and remain subject to user review.
 
 ### Model Catalog
-`src/lib/model-catalog.ts` contains:
-- Internal model IDs.
-- Provider and model tier.
-- API model identifiers.
-- Input and output prices per million tokens.
-- Optional cached-input pricing.
-- Pricing source URLs.
-- Verification dates and availability status.
 
-Only active models with verified pricing and API identifiers are eligible for cost calculations. Unverified catalog entries remain unavailable.
+The model catalog stores:
+
+- Provider.
+- Model display name.
+- API model identifier, where configured.
+- Input token price.
+- Output token price.
+- Cached-input price, where available.
+- Model tier.
+- Verification and availability status.
+
+Only eligible active models with verified pricing are used in cost calculations and alternative recommendations.
 
 ### Cost Engine
-`src/lib/cost-engine.ts` performs deterministic calculations.
 
-For each workload:
+The cost engine performs deterministic calculations using:
 
-1. Calculate monthly input tokens.
-2. Calculate monthly output tokens.
-3. Split input tokens into cached and uncached portions when economical cache pricing is available.
-4. Calculate input and output costs.
-5. Calculate estimated caching savings.
-6. Return a rounded USD cost breakdown.
+- Monthly request volume.
+- Average input tokens.
+- Average output tokens.
+- Input and output pricing.
+- Cache assumptions.
+- Eligible model alternatives.
 
-Batch savings are currently disabled because exact pricing and discount-stacking assumptions have not been verified.
-
-Model alternatives are restricted to cheaper, lower-tier models from the same provider. High-quality workloads do not receive automatic downgrade suggestions.
-
-Meterline eligibility is handled by a separate helper applying a 20% discount when explicitly marked eligible.
+The engine does not depend on Gemini or another LLM provider to calculate costs.
 
 ## 3. AI Intake Flow
 
-Endpoint: `POST /api/ai-intake`
+The AI intake endpoint is:
 
-1. Validate request size and JSON.
-2. Validate the description length (10–3,000 characters).
-3. Apply a best-effort per-instance IP rate limit.
-4. Check that `GEMINI_API_KEY` is configured.
-5. Reserve estimated daily AI budget.
-6. Send the description to the Gemini API.
-7. Retry selected transient provider failures, with a timeout per attempt.
-8. Reconcile estimated usage when valid provider token metadata is available.
-9. Parse the generated JSON.
-10. Validate the result against `aiIntakeResponseSchema`.
-11. Verify each selected model against the active catalog.
-12. Return structured suggestions to the frontend.
+`POST /api/ai-intake`
 
-The AI output is not trusted directly. It must pass schema and catalog validation.
+Processing flow:
 
-### Human Review
+1. Validate the incoming request.
+2. Enforce input-length constraints.
+3. Apply best-effort in-memory IP rate limiting.
+4. Check Gemini API configuration.
+5. Reserve estimated daily AI budget in PostgreSQL.
+6. Send the workload description to Gemini.
+7. Handle provider errors and retry only explicit HTTP 429 responses, within the configured attempt limit.
+8. Validate provider usage metadata.
+9. Reconcile the reservation when valid usage metadata is available.
+10. Parse the generated response.
+11. Validate the structured result using Zod.
+12. Check model selections against the active catalog.
+13. Return suggestions for human review.
 
-AI suggestions are not automatically treated as approved workloads. Users can inspect and edit generated values before validating and saving their workload configuration.
+The current implementation uses a maximum input length of 3,000 characters and a maximum generated output of 512 tokens.
 
-Manual workload entry remains available if AI intake is unavailable.
+### Provider Failure Handling
 
-## 4. AI Usage Budget Safeguards
+Provider failures are handled according to whether the request outcome is known.
 
-`src/lib/ai-usage.ts` tracks daily AI usage in PostgreSQL through the `AiUsageDaily` model.
+| Outcome | Reservation behavior |
+|---|---|
+| Successful response with valid usage metadata | Reconcile actual estimated usage |
+| Definitive provider rejection | Release reservation |
+| Explicit HTTP 429 | Retry within the configured limit |
+| Network failure | Retain reservation |
+| Timeout | Retain reservation |
+| HTTP 408 | Retain reservation |
+| HTTP 5xx | Retain reservation |
 
-Current application-level settings:
-- Estimated daily budget: $5.
-- Per-request reservation: $0.02.
-- Maximum description length: 3,000 characters.
-- Maximum generated output tokens: 512.
-- Maximum requests per IP: 5 per hour, in the current process.
+Network failures and certain server responses can leave the actual provider-side outcome uncertain. Releasing the reservation in those cases could undercount usage if the provider processed the request.
 
-Reservations are reconciled against provider-reported token usage when available. Failed requests release unsettled reservations.
+Retained reservations can therefore consume daily budget capacity until reviewed or reconciled.
 
-### Limitations
+## 4. AI Usage Budgeting
 
-- The budget is based on estimated token prices and is not a guaranteed provider-side billing cap.
-- Pricing estimates must be kept aligned with the actual Gemini model and current provider pricing.
-- In-memory rate limits are not shared across multiple server instances.
-- Provider retries and missing usage metadata can affect cost estimates.
-- Production deployment should use shared rate limiting and provider-side spending controls.
+AI usage budgeting is implemented separately from the deterministic workload cost engine.
+
+### Current Application-Level Limits
+
+- Daily estimated budget: $5.
+- Reservation per request: $0.02.
+- Input limit: 3,000 characters.
+- Output limit: 512 tokens.
+- Best-effort rate limit: 5 requests per IP per hour.
+
+These are application-side safeguards, not provider-enforced billing limits.
+
+### Reservation Lifecycle
+
+```text
+Request received
+      |
+      v
+Reserve estimated budget
+      |
+      v
+Call Gemini API
+      |
+      +--------------------------+
+      |                          |
+      v                          v
+Successful response        Ambiguous outcome
+with valid usage            (network/timeout/408/5xx)
+      |                          |
+      v                          v
+Reconcile reservation       Retain reservation
+      |
+      v
+Store token counts
+and estimated cost
+```
+
+Definitive failures release their pending reservation.
+
+### Database Models
+
+`AiUsageDaily` stores daily aggregated usage information:
+
+- UTC day.
+- Reserved spend.
+- Request count.
+- Input tokens.
+- Output tokens.
+- Last update timestamp.
+
+`AiUsageReservation` stores individual request reservations:
+
+- Reservation identifier.
+- Associated UTC day.
+- Reserved amount.
+- Reservation status.
+- Input token count.
+- Output token count.
+- Reconciled estimated cost.
+- Creation and update timestamps.
+
+The reservation status tracks whether a request is pending, reconciled or released.
+
+Database transactions and conditional updates protect reservation settlement from duplicate reconciliation or release operations.
 
 ## 5. Database
 
-PostgreSQL is accessed through Prisma.
+PostgreSQL is accessed through Prisma ORM.
 
-Current models:
+The schema includes:
 
-- `Report`: Stores public report data, workload inputs, calculated results, and savings.
-- `Lead`: Stores lead contact details and optional report association.
-- `PriceAlertSubscriber`: Stores unique price-alert email subscribers.
-- `AiUsageDaily`: Tracks daily AI requests, token usage, and estimated reserved spend.
+- `Report`
+- `Lead`
+- `PriceAlertSubscriber`
+- `AiUsageDaily`
+- `AiUsageReservation`
 
-Prisma schema: `prisma/schema.prisma`
+Prisma migrations maintain database schema changes.
 
-## 6. Testing
+The AI usage tests mock Prisma operations. Automated tests currently do not constitute live PostgreSQL integration tests.
 
-Vitest covers:
-- Cost-engine calculations and validation.
-- Model catalog integrity.
-- AI intake response-schema validation.
+## 6. Pricing and Model Recommendations
 
-TypeScript and ESLint provide additional static checks.
+Pricing data is maintained in the model catalog and documented in `PRICING_SOURCES.md`.
 
-## 7. Key Design Decisions
+The application distinguishes verified active entries from entries that require verification.
 
-- AI extracts workload data; application code calculates costs.
-- Unverified models cannot enter cost calculations.
-- AI-generated values are reviewed by the user.
-- Manual configuration remains available.
-- Optimization assumptions are exposed rather than silently guaranteed.
-- Provider pricing and model availability require periodic verification.
+Alternative recommendations use configured pricing and model-tier metadata. They are heuristic suggestions, not guaranteed equivalent replacements.
 
-## 8. Known Implementation Boundaries
+Provider pricing, model identifiers and availability must be rechecked before production use.
 
-- Batch optimization is not yet included in calculated savings.
-- Cache-write charges are excluded from caching estimates.
-- Cache-hit percentages are user-provided assumptions, not measured guarantees.
-- Production-grade distributed rate limiting is not implemented.
-- AI daily budget controls are application estimates rather than hard provider billing limits.
+## 7. Testing and Quality
+
+The automated suite currently contains 45 tests across five test files:
+
+- Cost-engine tests.
+- Model-catalog tests.
+- AI-intake schema tests.
+- AI usage-budget tests.
+- AI-intake API route tests.
+
+Quality checks include:
+
+```bash
+npx tsc --noEmit
+npm test
+npm run lint
+npm run build
+```
+
+The GitHub Actions workflow runs the project quality checks on pushes and pull requests targeting the configured main branches.
+
+External Gemini billing, live provider behavior and real PostgreSQL integration require separate verification.
+
+## 8. Current Limitations
+
+- IP rate limiting is in-memory and not shared across instances.
+- Daily budget values are application-side estimates.
+- Ambiguous provider outcomes can leave reservations pending.
+- No automated pending-reservation expiry or recovery process is implemented.
+- AI intake depends on Gemini availability.
+- Pricing and model metadata can become outdated.
+- No automatic model routing is implemented.
+- Batch discounts and cache-write charges are excluded from current calculations.
+- Production billing accuracy has not been established.

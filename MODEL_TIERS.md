@@ -1,173 +1,77 @@
+# TokenTuner — Model Tiers
 
+## Purpose
 
-\# TokenTuner – Model Tier Classification
+This document describes the internal model-tier classification used by TokenTuner to organize models and identify potential lower-cost alternatives.
 
+These tiers are application-level classifications. They are not official provider rankings or guarantees of equivalent model quality.
 
+## Tier Definitions
 
-\## Purpose
+### Flagship
 
+Models classified for demanding workloads where higher capability is generally prioritized.
 
+- OpenAI GPT-6.3 Astra
+- Anthropic Claude Fable 5.2
+- Mistral Large 4
+- DeepSeek V4 Pro
 
-TokenTuner groups models into three tiers to make cost comparisons easier.
+### Mid-Tier
 
+Models classified for general-purpose workloads where cost and capability are balanced.
 
+- OpenAI GPT-6.2 Sol
+- OpenAI GPT-6.1 Terra
+- Anthropic Claude Opus 5.5
+- Anthropic Claude Sonnet 5.5
+- Mistral Small 4
 
-These tiers are product-level classifications. They are not official provider rankings or standardized benchmark results.
+### Smallest / Cost-Focused
 
+Models classified for workloads where lower estimated API cost is a priority.
 
+- OpenAI GPT-6 Luna
+- Anthropic Claude Haiku 5.5
+- Mistral Ministral 3 3B
+- DeepSeek V4.1 Flash
+- Together Qwen3.5 9B
 
-\## 1. Flagship
+## Catalog Eligibility
 
+A model's tier classification does not automatically make it eligible for cost calculations.
 
+The current catalog distinguishes between:
 
-Flagship models represent the higher-cost, premium category in the current catalog.
+- **Active and verified:** Eligible for calculations and recommendations.
+- **Verify:** Pricing or model identifier requires further confirmation; excluded from active calculations.
+- **Candidate:** Not yet sufficiently verified for active recommendations.
 
+Current entries requiring verification include:
 
+- Anthropic Claude Haiku 5.5, due to pricing variations for prompts above 100K tokens.
+- Mistral Large 4, Mistral Small 4 and Ministral 3 3B, pending confirmation of exact API identifiers and pricing configuration.
+- Google model candidates, which are not currently active for cost calculations.
 
-Typical use cases:
+Refer to `MODEL_TIERS.md` alongside the actual catalog in `src/lib/model-catalog.ts`. The catalog's verification and availability fields are authoritative for application behavior.
 
-\- Complex reasoning
+## Recommendation Rules
 
-\- Challenging coding tasks
+TokenTuner's alternative-model recommendations follow these rules:
 
-\- High-quality content generation
+1. Consider only active models with verified pricing.
+2. Prefer alternatives from the same provider.
+3. Require a positive estimated cost reduction.
+4. Use the internal tier classification as a heuristic.
+5. Avoid suggesting a lower-tier alternative when the configured quality requirement would be violated.
+6. Present alternatives as suggestions for user evaluation, not guaranteed replacements.
 
-\- Workloads where output quality is a priority
+## Limitations
 
+- Tier classifications are heuristic and maintained by the project.
+- Model quality cannot be established from price or tier alone.
+- Provider model names, identifiers, availability and pricing can change.
+- No live benchmark or independent quality-equivalence test is currently performed by the recommendation engine.
+- Unverified models must not be treated as eligible merely because they appear in this document.
 
-
-Examples:
-
-\- GPT-6.3 Astra
-
-\- Claude Fable 5.2
-
-\- Mistral Large 4
-
-\- DeepSeek V4 Pro
-
-
-
-\## 2. Mid-tier
-
-
-
-Mid-tier models represent the middle-cost category.
-
-
-
-Typical use cases:
-
-\- General-purpose chat
-
-\- Everyday coding assistance
-
-\- Summarization
-
-\- Structured extraction
-
-\- Balanced workloads
-
-
-
-Examples:
-
-\- GPT-6.2 Sol
-
-\- GPT-6.1 Terra
-
-\- Claude Opus 5.5
-
-\- Claude Sonnet 5.5
-
-\- Mistral Small 4
-
-
-
-\## 3. Smallest
-
-
-
-Smallest models represent the lower-cost category in the current catalog.
-
-
-
-Typical use cases:
-
-\- Classification
-
-\- Simple extraction
-
-\- Short summaries
-
-\- High-volume, relatively straightforward requests
-
-
-
-Examples:
-
-\- GPT-6 Luna
-
-\- Claude Haiku 5.5
-
-\- Ministral 3 3B
-
-\- DeepSeek V4.1 Flash
-
-\- Qwen3.5 9B
-
-
-
-\## 4. How recommendations work
-
-
-
-TokenTuner uses the following rules:
-
-
-
-1\. Only active models with verified catalog pricing are considered.
-
-2\. Alternatives are restricted to the same provider.
-
-3\. Only models in a lower-cost tier are considered as alternatives.
-
-4\. Alternatives must produce a positive estimated cost saving.
-
-5\. High-quality requirements do not receive automatic lower-tier alternatives.
-
-
-
-\## 5. Important limitations
-
-
-
-\- Tier labels are heuristics, not official provider classifications.
-
-\- A lower-cost model is not automatically equivalent in quality to a flagship model.
-
-\- The current system does not run independent quality benchmarks.
-
-\- Recommendations are based on estimated cost, not measured task accuracy.
-
-\- Users should evaluate quality and latency before switching production workloads.
-
-\- Google Gemini candidate entries remain excluded until model IDs and pricing are verified.
-
-
-
-\## 6. Future improvements
-
-
-
-Potential improvements include:
-
-\- Benchmark-based quality comparisons
-
-\- Latency measurements
-
-\- Task-specific model evaluations
-
-\- User feedback on recommendation quality
-
-\- Dynamic pricing updates from official provider sources
+Pricing references and verification notes are maintained in `PRICING_SOURCES.md`.

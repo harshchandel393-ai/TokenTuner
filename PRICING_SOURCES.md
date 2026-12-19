@@ -1,181 +1,77 @@
+# TokenTuner — Model Tiers
 
+## Purpose
 
-\# TokenTuner – Pricing Sources
+This document describes the internal model-tier classification used by TokenTuner to organize models and identify potential lower-cost alternatives.
 
+These tiers are application-level classifications. They are not official provider rankings or guarantees of equivalent model quality.
 
+## Tier Definitions
 
-Last reviewed: 2026-12-17
+### Flagship
 
+Models classified for demanding workloads where higher capability is generally prioritized.
 
+- OpenAI GPT-6.3 Astra
+- Anthropic Claude Fable 5.2
+- Mistral Large 4
+- DeepSeek V4 Pro
 
-All prices in this document are in USD per 1 million tokens (MTok), unless stated otherwise.
+### Mid-Tier
 
+Models classified for general-purpose workloads where cost and capability are balanced.
 
+- OpenAI GPT-6.2 Sol
+- OpenAI GPT-6.1 Terra
+- Anthropic Claude Opus 5.5
+- Anthropic Claude Sonnet 5.5
+- Mistral Small 4
 
-\## 1. OpenAI
+### Smallest / Cost-Focused
 
+Models classified for workloads where lower estimated API cost is a priority.
 
+- OpenAI GPT-6 Luna
+- Anthropic Claude Haiku 5.5
+- Mistral Ministral 3 3B
+- DeepSeek V4.1 Flash
+- Together Qwen3.5 9B
 
-Official source: https://developers.openai.com/api/docs/pricing
+## Catalog Eligibility
 
+A model's tier classification does not automatically make it eligible for cost calculations.
 
+The current catalog distinguishes between:
 
-| Model | Input | Cached input | Output |
+- **Active and verified:** Eligible for calculations and recommendations.
+- **Verify:** Pricing or model identifier requires further confirmation; excluded from active calculations.
+- **Candidate:** Not yet sufficiently verified for active recommendations.
 
-|---|---:|---:|---:|
+Current entries requiring verification include:
 
-| GPT-6.3 Astra | $8.00 | $0.40 | $40.00 |
+- Anthropic Claude Haiku 5.5, due to pricing variations for prompts above 100K tokens.
+- Mistral Large 4, Mistral Small 4 and Ministral 3 3B, pending confirmation of exact API identifiers and pricing configuration.
+- Google model candidates, which are not currently active for cost calculations.
 
-| GPT-6.2 Sol | $2.00 | $0.10 | $10.00 |
+Refer to `MODEL_TIERS.md` alongside the actual catalog in `src/lib/model-catalog.ts`. The catalog's verification and availability fields are authoritative for application behavior.
 
-| GPT-6.1 Terra | $1.00 | $0.05 | $5.00 |
+## Recommendation Rules
 
-| GPT-6 Luna | $0.10 | $0.01 | $0.50 |
+TokenTuner's alternative-model recommendations follow these rules:
 
+1. Consider only active models with verified pricing.
+2. Prefer alternatives from the same provider.
+3. Require a positive estimated cost reduction.
+4. Use the internal tier classification as a heuristic.
+5. Avoid suggesting a lower-tier alternative when the configured quality requirement would be violated.
+6. Present alternatives as suggestions for user evaluation, not guaranteed replacements.
 
+## Limitations
 
-Cache-write charges are excluded from the current estimator.
+- Tier classifications are heuristic and maintained by the project.
+- Model quality cannot be established from price or tier alone.
+- Provider model names, identifiers, availability and pricing can change.
+- No live benchmark or independent quality-equivalence test is currently performed by the recommendation engine.
+- Unverified models must not be treated as eligible merely because they appear in this document.
 
-
-
-\## 2. Anthropic
-
-
-
-Official source: https://platform.claude.com/docs/en/about-claude/pricing
-
-
-
-| Model | Input | Cached input | Output |
-
-|---|---:|---:|---:|
-
-| Claude Fable 5.2 | $8.00 | $0.20 | $40.00 |
-
-| Claude Opus 5.5 | $4.00 | $0.20 | $20.00 |
-
-| Claude Sonnet 5.5 | $2.00 | $0.10 | $10.00 |
-
-| Claude Haiku 5.5 | $0.10 | $0.01 | $0.50 |
-
-
-
-Cache-write charges vary by duration and are excluded from the estimator.
-
-
-
-\## 3. Google Gemini
-
-
-
-Official source: https://ai.google.dev/gemini-api/docs/pricing
-
-
-
-Gemini catalog entries are intentionally marked as candidates and are not available for cost calculations until their direct API model IDs and pricing have been independently verified.
-
-
-
-The AI Intake feature uses a separate Gemini API model. Its usage-budget assumptions are documented in the application code and should not be confused with the model catalog.
-
-
-
-\## 4. Mistral
-
-
-
-Official source: https://docs.mistral.ai/inference/pricing
-
-
-
-| Model | Input | Cached input | Output |
-
-|---|---:|---:|---:|
-
-| Mistral Large 4 | $0.70 | $0.07 | $2.10 |
-
-| Mistral Small 4 | $0.15 | $0.015 | $0.60 |
-
-| Ministral 3 3B | $0.10 | $0.01 | $0.10 |
-
-
-
-\## 5. DeepSeek
-
-
-
-Official source: https://api-docs.deepseek.com/quick\_start/pricing/
-
-
-
-The catalog stores off-peak prices as the default calculation rates.
-
-
-
-| Model | Off-peak input | Off-peak cached input | Off-peak output |
-
-|---|---:|---:|---:|
-
-| DeepSeek V4 Pro | $0.66 | $0.022 | $1.98 |
-
-| DeepSeek V4.1 Flash | $0.15 | $0.003 | $0.60 |
-
-
-
-Peak rates:
-
-
-
-| Model | Peak input | Peak cached input | Peak output |
-
-|---|---:|---:|---:|
-
-| DeepSeek V4 Pro | $1.32 | $0.044 | $3.96 |
-
-| DeepSeek V4.1 Flash | $0.30 | $0.006 | $1.20 |
-
-
-
-Important: The current cost engine does not dynamically switch between peak and off-peak rates. Estimates use the off-peak rates stored in the catalog.
-
-
-
-\## 6. Together AI
-
-
-
-Official source: https://www.together.ai/pricing
-
-
-
-| Model | Input | Cached input | Output |
-
-|---|---:|---:|---:|
-
-| Qwen3.5 9B | $0.17 | Not included | $0.25 |
-
-
-
-Cached-input pricing is not included in the current catalog entry.
-
-
-
-\## 7. Estimation assumptions and limitations
-
-
-
-\- Prices are represented in USD per 1 million tokens.
-
-\- Estimates use the catalog's configured input, output and cached-input rates.
-
-\- Cache-write charges are excluded.
-
-\- Batch API discounts are not applied.
-
-\- DeepSeek calculations currently use off-peak rates.
-
-\- Provider prices can change. Recheck the official pricing pages before relying on estimates for production purchasing decisions.
-
-\- Catalog verification means the listed model ID and standard pricing were checked against the linked provider source. It does not imply independent benchmarking.
-
-\- Estimates are projections based on user-provided workload assumptions, not guaranteed invoices.
+Pricing references and verification notes are maintained in `PRICING_SOURCES.md`.
