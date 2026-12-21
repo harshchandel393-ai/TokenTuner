@@ -175,7 +175,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
         >
           <span
             aria-hidden="true"
-            className="h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-blue-500"
+            className="h-8 w-8 animate-spin rounded-full border-2 border-slate-800 border-t-blue-600"
           />
           <p className="text-sm text-slate-400">Loading shared report…</p>
         </div>
@@ -188,7 +188,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
       <main className="page-shell flex min-h-screen flex-col items-center justify-center py-24 text-center">
         <span
           aria-hidden="true"
-          className="grid h-12 w-12 place-items-center rounded-full border border-red-900/60 bg-red-950/40 text-red-300"
+          className="grid h-12 w-12 place-items-center rounded-full border border-red-900/60 bg-red-950/30 text-red-300"
         >
           <svg
             viewBox="0 0 24 24"
@@ -258,7 +258,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-slate-800/80">
+      <header className="border-b border-slate-800">
         <div className="page-shell flex h-16 items-center justify-between">
           <Link
             href="/"
@@ -315,7 +315,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
             ))}
           </div>
 
-          <p className="mt-4 text-xs leading-5 text-slate-500">
+          <p className="mt-4 text-xs leading-5 text-slate-400">
             Projections use the lowest-cost listed alternative for each
             workload. They are not guaranteed savings, and they are not
             verified quality-equivalent recommendations.
@@ -363,7 +363,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
 
                   <dl className="mt-5 grid gap-4 border-t border-slate-800 pt-4 text-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-xs uppercase tracking-wide text-slate-500">
+                      <dt className="text-xs uppercase tracking-wide text-slate-400">
                         Requests / month
                       </dt>
                       <dd className="mt-1 font-medium tabular-nums text-slate-200">
@@ -371,7 +371,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs uppercase tracking-wide text-slate-500">
+                      <dt className="text-xs uppercase tracking-wide text-slate-400">
                         Avg input tokens
                       </dt>
                       <dd className="mt-1 font-medium tabular-nums text-slate-200">
@@ -379,7 +379,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs uppercase tracking-wide text-slate-500">
+                      <dt className="text-xs uppercase tracking-wide text-slate-400">
                         Avg output tokens
                       </dt>
                       <dd className="mt-1 font-medium tabular-nums text-slate-200">
@@ -569,7 +569,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
                   )}
                   {leadLoading ? "Submitting…" : "Submit details"}
                 </button>
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-slate-400">
                   Your details will be associated with this shared report.
                 </p>
               </div>
@@ -594,7 +594,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
                 <li key={index} className="flex gap-3">
                   <span
                     aria-hidden="true"
-                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-600"
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-700"
                   />
                   <span>{assumption}</span>
                 </li>
@@ -604,7 +604,7 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
         )}
 
         {/* CTA */}
-        <section className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+        <section className="mt-12 flex flex-col items-center gap-4 rounded-xl border border-slate-800 bg-slate-900 p-8 text-center">
           <h2 className="text-xl font-semibold text-white">
             Want to analyze your own workloads?
           </h2>
@@ -619,8 +619,8 @@ export default function SharedReportViewer({ slug }: { slug: string }) {
         </section>
       </main>
 
-      <footer className="border-t border-slate-800/80">
-        <div className="page-shell flex flex-col gap-2 py-8 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="border-t border-slate-800">
+        <div className="page-shell flex flex-col gap-2 py-8 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
           <p>
             Estimates are based on the TokenTuner model catalog and may differ
             from actual provider billing.

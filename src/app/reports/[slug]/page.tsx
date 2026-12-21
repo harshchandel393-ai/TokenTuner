@@ -24,7 +24,7 @@ export default function SharedReportPage({ params }: PageProps) {
           >
             <span
               aria-hidden="true"
-              className="h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-blue-500"
+              className="h-8 w-8 animate-spin rounded-full border-2 border-slate-800 border-t-blue-500"
             />
             <p className="text-sm text-slate-400">Loading shared report…</p>
           </div>

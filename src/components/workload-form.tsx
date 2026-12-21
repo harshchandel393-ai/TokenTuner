@@ -65,30 +65,6 @@ function createWorkload(): Workload {
   };
 }
 
-function loadInitialWorkloads(): Workload[] {
-  if (typeof window === "undefined") {
-    return [createWorkload()];
-  }
-
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (saved) {
-      const result = workloadListSchema.safeParse(
-        JSON.parse(saved),
-      );
-
-      if (result.success) {
-        return result.data;
-      }
-    }
-  } catch {
-    // Use default workload if saved data is invalid.
-  }
-
-  return [createWorkload()];
-}
-
 const providerLabels: Record<Provider, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
@@ -121,6 +97,23 @@ function formatCurrency(value: number): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString("en-US");
+}
+
+function scrollToSection(id: string) {
+  const target = document.getElementById(id);
+
+  if (!target) {
+    return;
+  }
+
+  const reduceMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  target.scrollIntoView({
+    behavior: reduceMotion ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 function CheckIcon() {
@@ -267,9 +260,10 @@ function TrashIcon() {
 }
 
 export default function WorkloadForm() {
-  const [workloads, setWorkloads] = useState<Workload[]>(
-    loadInitialWorkloads,
-  );
+  const [workloads, setWorkloads] = useState<Workload[]>(() => [
+    createWorkload(),
+  ]);
+  const [storageLoaded, setStorageLoaded] = useState(false);
 
   const [message, setMessage] = useState("");
 
@@ -287,6 +281,34 @@ export default function WorkloadForm() {
   const [shareError, setShareError] = useState("");
 
   useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+
+        if (saved) {
+          const result = workloadListSchema.safeParse(
+            JSON.parse(saved),
+          );
+
+          if (result.success) {
+            setWorkloads(result.data);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load saved workloads:", error);
+      } finally {
+        setStorageLoaded(true);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
+  useEffect(() => {
+    if (!storageLoaded) {
+      return;
+    }
+
     try {
       localStorage.setItem(
         STORAGE_KEY,
@@ -295,7 +317,7 @@ export default function WorkloadForm() {
     } catch (error) {
       console.error("Failed to save workloads:", error);
     }
-  }, [workloads]);
+  }, [workloads, storageLoaded]);
 
   function updateWorkload(
     index: number,
@@ -443,12 +465,7 @@ export default function WorkloadForm() {
       "AI suggestions added. Review and edit every field before calculating costs.",
     );
 
-    document
-      .getElementById("manual-workload-fields")
-      ?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+    scrollToSection("manual-workload-fields");
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -482,12 +499,7 @@ export default function WorkloadForm() {
       );
 
       window.setTimeout(() => {
-        document
-          .getElementById("cost-results")
-          ?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
+        scrollToSection("cost-results");
       }, 100);
     } catch (error) {
       setMessage(
@@ -620,11 +632,11 @@ export default function WorkloadForm() {
 
       {/* AI INTAKE */}
 
-      <div className="mt-10 rounded-2xl border border-blue-900/50 bg-slate-900/60 p-6 sm:p-8">
+      <div className="mt-10 rounded-xl border border-blue-900/50 bg-slate-900 p-6 sm:p-8">
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-blue-900/50 bg-blue-950/40 text-blue-300"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-blue-900/50 bg-blue-950/40 text-blue-400"
           >
             <SparklesIcon />
           </span>
@@ -667,7 +679,7 @@ export default function WorkloadForm() {
 
           <div
             id="ai-workload-description-help"
-            className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-slate-500"
+            className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-slate-400"
           >
             <span>Minimum 10 characters · Maximum 3,000</span>
             <span className="tabular-nums">
@@ -715,7 +727,7 @@ export default function WorkloadForm() {
         )}
 
         {aiResults.length > 0 && (
-          <div className="mt-8 border-t border-slate-700/70 pt-6">
+          <div className="mt-8 border-t border-slate-800 pt-6">
             <p role="status" className="alert alert-success">
               <CheckIcon />
               <span>
@@ -743,14 +755,14 @@ export default function WorkloadForm() {
               {aiResults.map((item, index) => (
                 <article
                   key={`${item.data.name}-${index}`}
-                  className="rounded-xl border border-slate-700 bg-slate-950 p-5"
+                  className="rounded-xl border border-slate-800 bg-slate-800/40 p-5"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h5 className="font-semibold text-white">
                       {item.data.name}
                     </h5>
 
-                    <span className="badge border-slate-700 bg-slate-900 text-slate-300">
+                    <span className="badge border-slate-800 bg-slate-800/40 text-slate-400">
                       {item.inferredFields.length} inferred
                     </span>
                   </div>
@@ -762,7 +774,7 @@ export default function WorkloadForm() {
 
                   <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-xs text-slate-500">
+                      <dt className="text-xs text-slate-400">
                         Monthly requests
                       </dt>
                       <dd className="mt-1 tabular-nums text-slate-200">
@@ -771,7 +783,7 @@ export default function WorkloadForm() {
                     </div>
 
                     <div>
-                      <dt className="text-xs text-slate-500">
+                      <dt className="text-xs text-slate-400">
                         Input tokens
                       </dt>
                       <dd className="mt-1 tabular-nums text-slate-200">
@@ -780,7 +792,7 @@ export default function WorkloadForm() {
                     </div>
 
                     <div>
-                      <dt className="text-xs text-slate-500">
+                      <dt className="text-xs text-slate-400">
                         Output tokens
                       </dt>
                       <dd className="mt-1 tabular-nums text-slate-200">
@@ -789,7 +801,7 @@ export default function WorkloadForm() {
                     </div>
 
                     <div>
-                      <dt className="text-xs text-slate-500">
+                      <dt className="text-xs text-slate-400">
                         Task type
                       </dt>
                       <dd className="mt-1 text-slate-200">
@@ -798,7 +810,7 @@ export default function WorkloadForm() {
                     </div>
 
                     <div>
-                      <dt className="text-xs text-slate-500">
+                      <dt className="text-xs text-slate-400">
                         Quality
                       </dt>
                       <dd className="mt-1 text-slate-200">
@@ -808,7 +820,7 @@ export default function WorkloadForm() {
                   </dl>
 
                   {item.inferredFields.length > 0 && (
-                    <div className="mt-5 rounded-lg border border-amber-900/50 bg-amber-950/20 p-4">
+                    <div className="mt-5 rounded-lg border border-amber-900/50 bg-amber-950/30 p-4">
                       <p className="text-sm font-semibold text-amber-300">
                         AI-inferred values
                       </p>
@@ -818,7 +830,7 @@ export default function WorkloadForm() {
                           (field, fieldIndex) => (
                             <li
                               key={`${field.field}-${fieldIndex}`}
-                              className="text-sm text-slate-300"
+                              className="text-sm text-slate-400"
                             >
                               <span className="font-medium text-white">
                                 {field.field}
@@ -888,7 +900,7 @@ export default function WorkloadForm() {
                   <div className="flex items-start gap-3">
                     <span
                       aria-hidden="true"
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-700 bg-slate-950 text-sm font-semibold text-slate-300"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-800 bg-slate-800/40 text-sm font-semibold text-slate-400"
                     >
                       {index + 1}
                     </span>
@@ -898,7 +910,7 @@ export default function WorkloadForm() {
                         {workload.name || `Workload ${index + 1}`}
                       </h4>
 
-                      <p className="mt-0.5 text-sm text-slate-500">
+                      <p className="mt-0.5 text-sm text-slate-400">
                         {providerLabels[workload.provider]} ·{" "}
                         {availableModels.find(
                           (model) => model.id === workload.modelId,
@@ -921,7 +933,7 @@ export default function WorkloadForm() {
                 </div>
 
                 <fieldset className="mt-6">
-                  <legend className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+                  <legend className="text-xs font-semibold uppercase tracking-widest text-slate-400">
                     Model &amp; volume
                   </legend>
 
@@ -1078,7 +1090,7 @@ export default function WorkloadForm() {
                 </fieldset>
 
                 <fieldset className="mt-7 border-t border-slate-800 pt-6">
-                  <legend className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+                  <legend className="text-xs font-semibold uppercase tracking-widest text-slate-400">
                     Workload profile &amp; cost levers
                   </legend>
 
@@ -1206,7 +1218,7 @@ export default function WorkloadForm() {
                 Add another workload
               </button>
 
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-400">
                 {workloads.length}/20 workloads
               </span>
             </div>
@@ -1226,7 +1238,7 @@ export default function WorkloadForm() {
             </p>
           )}
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             Your workload configuration is saved in this browser. No
             account is required.
           </p>
@@ -1265,7 +1277,7 @@ export default function WorkloadForm() {
                 {formatCurrency(totalMonthlySpend)}
               </p>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-400">
                 Across {analysisResults.length} workload(s) ·{" "}
                 {formatCurrency(totalAnnualSpend)}/yr
               </p>
@@ -1280,7 +1292,7 @@ export default function WorkloadForm() {
                 {formatCurrency(estimatedOptimizedSpend)}
               </p>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-400">
                 If every suggested alternative is selected
               </p>
             </article>
@@ -1294,7 +1306,7 @@ export default function WorkloadForm() {
                 {formatCurrency(totalPotentialSavings)}
               </p>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-400">
                 Lowest-cost listed alternative per workload
               </p>
             </article>
@@ -1308,13 +1320,13 @@ export default function WorkloadForm() {
                 {formatCurrency(estimatedAnnualSavings)}
               </p>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-400">
                 Potential monthly savings × 12
               </p>
             </article>
           </div>
 
-          <p className="mt-4 text-xs leading-5 text-slate-500">
+          <p className="mt-4 text-xs leading-5 text-slate-400">
             Projections use the lowest-cost listed alternative for
             each workload. They are not guaranteed savings, and they
             are not verified quality-equivalent recommendations.
@@ -1360,7 +1372,7 @@ export default function WorkloadForm() {
                           cy="60"
                           r="46"
                           fill="none"
-                          stroke="#3b82f6"
+                          stroke="#2563eb"
                           strokeWidth="15"
                           strokeDasharray={`${inputDash} 100`}
                           pathLength="100"
@@ -1371,7 +1383,7 @@ export default function WorkloadForm() {
                           cy="60"
                           r="46"
                           fill="none"
-                          stroke="#818cf8"
+                          stroke="#6366f1"
                           strokeWidth="15"
                           strokeDasharray={`${outputDash} 100`}
                           strokeDashoffset={-inputDash}
@@ -1382,7 +1394,7 @@ export default function WorkloadForm() {
                   </svg>
 
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-400">
                       Total token cost
                     </span>
 
@@ -1394,10 +1406,10 @@ export default function WorkloadForm() {
 
                 <dl className="w-full space-y-5 sm:max-w-48">
                   <div>
-                    <dt className="flex items-center gap-2 text-sm text-slate-300">
+                    <dt className="flex items-center gap-2 text-sm text-slate-400">
                       <span
                         aria-hidden="true"
-                        className="h-3 w-3 rounded-sm bg-blue-500"
+                        className="h-3 w-3 rounded-sm bg-blue-600"
                       />
                       Input cost
                     </dt>
@@ -1406,16 +1418,16 @@ export default function WorkloadForm() {
                       {formatCurrency(totalInputCost)}
                     </dd>
 
-                    <dd className="text-xs text-slate-500">
+                    <dd className="text-xs text-slate-400">
                       {inputShare.toFixed(1)}% of token cost
                     </dd>
                   </div>
 
                   <div>
-                    <dt className="flex items-center gap-2 text-sm text-slate-300">
+                    <dt className="flex items-center gap-2 text-sm text-slate-400">
                       <span
                         aria-hidden="true"
-                        className="h-3 w-3 rounded-sm bg-indigo-400"
+                        className="h-3 w-3 rounded-sm bg-indigo-500"
                       />
                       Output cost
                     </dt>
@@ -1424,7 +1436,7 @@ export default function WorkloadForm() {
                       {formatCurrency(totalOutputCost)}
                     </dd>
 
-                    <dd className="text-xs text-slate-500">
+                    <dd className="text-xs text-slate-400">
                       {outputShare.toFixed(1)}% of token cost
                     </dd>
                   </div>
@@ -1432,7 +1444,7 @@ export default function WorkloadForm() {
               </div>
 
               {totalTokenCost === 0 && (
-                <p className="mt-5 text-center text-xs text-slate-500">
+                <p className="mt-5 text-center text-xs text-slate-400">
                   No input or output token cost was calculated.
                 </p>
               )}
@@ -1455,7 +1467,7 @@ export default function WorkloadForm() {
               <div className="mt-7 space-y-6">
                 <div>
                   <div className="mb-2 flex justify-between gap-3 text-sm">
-                    <span className="text-slate-300">
+                    <span className="text-slate-400">
                       Current spend
                     </span>
 
@@ -1466,7 +1478,7 @@ export default function WorkloadForm() {
 
                   <div className="h-3 overflow-hidden rounded-full bg-slate-800">
                     <div
-                      className="h-full rounded-full bg-blue-500 transition-[width] duration-500"
+                      className="h-full rounded-full bg-blue-600 transition-[width] duration-500"
                       style={{
                         width: `${
                           (totalMonthlySpend /
@@ -1480,7 +1492,7 @@ export default function WorkloadForm() {
 
                 <div>
                   <div className="mb-2 flex justify-between gap-3 text-sm">
-                    <span className="text-slate-300">
+                    <span className="text-slate-400">
                       Optimized spend
                     </span>
 
@@ -1504,8 +1516,8 @@ export default function WorkloadForm() {
                 </div>
               </div>
 
-              <div className="mt-7 rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-4">
-                <p className="text-sm text-emerald-300">
+              <div className="mt-7 rounded-xl border border-emerald-900/50 bg-emerald-950/30 p-4">
+                <p className="text-sm text-emerald-400">
                   Potential monthly reduction
                 </p>
 
@@ -1513,7 +1525,7 @@ export default function WorkloadForm() {
                   {formatCurrency(totalPotentialSavings)}
                 </p>
 
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-400">
                   Estimated reduction:{" "}
                   {totalMonthlySpend > 0
                     ? (
@@ -1559,7 +1571,7 @@ export default function WorkloadForm() {
                         {item.workload.name}
                       </p>
 
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-400">
                         {bestAlternative
                           ? `Alternative: ${bestAlternative.modelName}`
                           : "No lower-cost alternative listed"}
@@ -1580,7 +1592,7 @@ export default function WorkloadForm() {
 
                         <div className="h-3 overflow-hidden rounded-full bg-slate-800">
                           <div
-                            className="h-full rounded-full bg-blue-500 transition-[width] duration-500"
+                            className="h-full rounded-full bg-blue-600 transition-[width] duration-500"
                             style={{
                               width: `${
                                 (currentCost / maxComparisonSpend) * 100
@@ -1631,7 +1643,7 @@ export default function WorkloadForm() {
               <span className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="h-2.5 w-2.5 rounded-sm bg-blue-500"
+                  className="h-2.5 w-2.5 rounded-sm bg-blue-600"
                 />
                 Current spend
               </span>
@@ -1694,7 +1706,7 @@ export default function WorkloadForm() {
                       </div>
 
                       <div className="sm:text-right">
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-400">
                           Estimated monthly cost
                         </p>
 
@@ -1707,8 +1719,8 @@ export default function WorkloadForm() {
                     {/* TOKEN VOLUME */}
 
                     <dl className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
-                      <div className="rounded-lg bg-slate-900 p-4">
-                        <dt className="text-xs text-slate-500">
+                      <div className="rounded-lg bg-slate-800/40 p-4">
+                        <dt className="text-xs text-slate-400">
                           Monthly requests
                         </dt>
 
@@ -1717,8 +1729,8 @@ export default function WorkloadForm() {
                         </dd>
                       </div>
 
-                      <div className="rounded-lg bg-slate-900 p-4">
-                        <dt className="text-xs text-slate-500">
+                      <div className="rounded-lg bg-slate-800/40 p-4">
+                        <dt className="text-xs text-slate-400">
                           Monthly input tokens
                         </dt>
 
@@ -1730,8 +1742,8 @@ export default function WorkloadForm() {
                         </dd>
                       </div>
 
-                      <div className="rounded-lg bg-slate-900 p-4">
-                        <dt className="text-xs text-slate-500">
+                      <div className="rounded-lg bg-slate-800/40 p-4">
+                        <dt className="text-xs text-slate-400">
                           Monthly output tokens
                         </dt>
 
@@ -1765,7 +1777,7 @@ export default function WorkloadForm() {
 
                           <div className="h-2 overflow-hidden rounded-full bg-slate-800">
                             <div
-                              className="h-full rounded-full bg-blue-500"
+                              className="h-full rounded-full bg-blue-600"
                               style={{
                                 width: `${inputPercentage}%`,
                               }}
@@ -1837,7 +1849,7 @@ export default function WorkloadForm() {
                         </dl>
                       </div>
 
-                      <p className="mt-4 text-xs leading-5 text-slate-500">
+                      <p className="mt-4 text-xs leading-5 text-slate-400">
                         {breakdown.cachingAssumption}
                       </p>
                     </div>
@@ -1855,59 +1867,105 @@ export default function WorkloadForm() {
                       </p>
 
                       {alternatives.length === 0 ? (
-                        <p className="mt-4 rounded-lg bg-slate-900 p-4 text-sm text-slate-400">
+                        <p className="mt-4 rounded-lg bg-slate-800/40 p-4 text-sm text-slate-400">
                           No qualifying lower-cost alternatives were
                           found for this workload.
                         </p>
                       ) : (
-                        <div className="mt-4 space-y-3">
-                          {alternatives.map((alternative) => (
-                            <div
-                              key={alternative.modelId}
-                              className="rounded-xl border border-slate-700 bg-slate-900 p-4"
-                            >
-                              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                                <div>
-                                  <p className="font-semibold text-white">
+                        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-800">
+                          <table className="w-full min-w-[34rem] border-collapse text-sm">
+                            <caption className="sr-only">
+                              Lower-cost model alternatives with
+                              estimated monthly cost and potential
+                              savings
+                            </caption>
+
+                            <thead>
+                              <tr className="bg-slate-800/40 text-slate-400">
+                                <th
+                                  scope="col"
+                                  className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide"
+                                >
+                                  Model
+                                </th>
+
+                                <th
+                                  scope="col"
+                                  className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide"
+                                >
+                                  Tier
+                                </th>
+
+                                <th
+                                  scope="col"
+                                  className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide"
+                                >
+                                  Est. monthly cost
+                                </th>
+
+                                <th
+                                  scope="col"
+                                  className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide"
+                                >
+                                  Potential savings
+                                </th>
+
+                                <th
+                                  scope="col"
+                                  className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide"
+                                >
+                                  Savings
+                                </th>
+                              </tr>
+                            </thead>
+
+                            <tbody>
+                              {alternatives.map((alternative) => (
+                                <tr
+                                  key={alternative.modelId}
+                                  className="border-t border-slate-800"
+                                >
+                                  <th
+                                    scope="row"
+                                    className="px-4 py-3 text-left align-top font-medium text-white"
+                                  >
                                     {alternative.modelName}
-                                  </p>
 
-                                  <p className="mt-1 text-xs text-slate-500">
+                                    {alternative.pricingNotes && (
+                                      <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">
+                                        {alternative.pricingNotes}
+                                      </span>
+                                    )}
+                                  </th>
+
+                                  <td className="px-4 py-3 align-top text-slate-400">
                                     {alternative.tier}
-                                  </p>
-                                </div>
+                                  </td>
 
-                                <div className="sm:text-right">
-                                  <p className="font-semibold tabular-nums text-white">
+                                  <td className="px-4 py-3 text-right align-top tabular-nums text-white">
                                     {formatCurrency(
                                       alternative.monthlyCost,
                                     )}
-                                  </p>
+                                  </td>
 
-                                  <p className="mt-1 text-sm text-emerald-400">
-                                    Save{" "}
-                                    <span className="tabular-nums">
-                                      {formatCurrency(
-                                        alternative.potentialSavings,
-                                      )}
-                                    </span>{" "}
-                                    ({alternative.savingsPercent}%)
-                                  </p>
-                                </div>
-                              </div>
+                                  <td className="px-4 py-3 text-right align-top tabular-nums text-emerald-400">
+                                    {formatCurrency(
+                                      alternative.potentialSavings,
+                                    )}
+                                  </td>
 
-                              {alternative.pricingNotes && (
-                                <p className="mt-3 text-xs leading-5 text-slate-500">
-                                  {alternative.pricingNotes}
-                                </p>
-                              )}
-                            </div>
-                          ))}
+                                  <td className="px-4 py-3 text-right align-top tabular-nums text-emerald-400">
+                                    {alternative.savingsPercent}%
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       )}
 
                       {bestAlternative && (
-                        <p className="mt-4 text-sm text-emerald-300">
+                        <p className="mt-4 text-sm text-emerald-400">
                           Lowest listed alternative:{" "}
                           {bestAlternative.modelName}
                         </p>
@@ -2000,12 +2058,7 @@ export default function WorkloadForm() {
                   setMessage(
                     "Results cleared. You can update your workloads.",
                   );
-                  document
-                    .getElementById("manual-workload-fields")
-                    ?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
+                  scrollToSection("manual-workload-fields");
                 }}
                 className="btn btn-secondary"
               >
@@ -2021,7 +2074,7 @@ export default function WorkloadForm() {
             )}
 
             {shareUrl && (
-              <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+              <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
                 <p className="text-sm font-medium text-white">
                   Your report is saved and ready to share.
                 </p>
@@ -2032,7 +2085,7 @@ export default function WorkloadForm() {
                     value={shareUrl}
                     aria-label="Shareable report URL"
                     onFocus={(event) => event.target.select()}
-                    className="field-control mt-0 min-w-0 flex-1 text-slate-300"
+                    className="field-control mt-0 min-w-0 flex-1 text-slate-400"
                   />
 
                   <button
