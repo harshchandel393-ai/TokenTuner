@@ -108,6 +108,10 @@ export async function reconcileAiBudget(
 ): Promise<void> {
   const actualCost = getActualCost(inputTokens, outputTokens);
 
+  const spendDifference = Number(
+    (actualCost - reservation.amountUsd).toFixed(6),
+  );
+
   await prisma.$transaction(async (tx) => {
     const updated = await tx.aiUsageReservation.updateMany({
       where: {
@@ -132,8 +136,7 @@ export async function reconcileAiBudget(
       },
       data: {
         reservedSpend: {
-          decrement: reservation.amountUsd,
-          increment: actualCost,
+          increment: spendDifference,
         },
         inputTokens: {
           increment: BigInt(inputTokens),
@@ -145,7 +148,9 @@ export async function reconcileAiBudget(
     });
 
     if (dailyUpdate.count !== 1) {
-      throw new Error("Daily AI usage record was not found during reconciliation.");
+      throw new Error(
+        "Daily AI usage record was not found during reconciliation.",
+      );
     }
   });
 }
@@ -180,7 +185,9 @@ export async function releaseAiBudget(
     });
 
     if (dailyUpdate.count !== 1) {
-      throw new Error("Daily AI usage record was not found during release.");
+      throw new Error(
+        "Daily AI usage record was not found during reservation release.",
+      );
     }
   });
 }

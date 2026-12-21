@@ -20,7 +20,8 @@ const GEMINI_URL =
 
 const MAX_ATTEMPTS = 3;
 const ATTEMPT_TIMEOUT_MS = 8_000;
-const RATE_LIMIT_RETRY_DELAY_MS = 1_000;
+const RETRY_BASE_DELAY_MS = 1_000;
+const MAX_RETRY_AFTER_MS = 2_000;
 
 const requestSchema = z.object({
   description: z.string().trim().min(10).max(MAX_AI_INPUT_CHARS),
@@ -237,20 +238,6 @@ async function fetchGeminiWithRetry(
       return response;
     }
 
-    // An explicit rate-limit response indicates that this attempt
-    // was rejected. A limited retry is therefore allowed.
-    if (response.status === 429 && attempt < MAX_ATTEMPTS) {
-      console.warn(
-        `Gemini rate limited the request. Retry ${attempt}/${MAX_ATTEMPTS - 1}.`,
-      );
-
-      await new Promise((resolve) =>
-        setTimeout(resolve, RATE_LIMIT_RETRY_DELAY_MS * attempt),
-      );
-
-      continue;
-    }
-
     const errorBody = await response.text().catch(() => "");
 
     console.error("Gemini API error:", {
@@ -259,8 +246,36 @@ async function fetchGeminiWithRetry(
       body: errorBody.slice(0, 2000),
     });
 
-    // Timeouts and server errors can have an ambiguous billing
-    // outcome. Do not retry or release their reservation.
+    // Retry explicit rate-limit and service-overload responses.
+    if (
+      (response.status === 429 || response.status === 503) &&
+      attempt < MAX_ATTEMPTS
+    ) {
+      const retryAfterHeader = response.headers.get("retry-after");
+      const retryAfterSeconds = retryAfterHeader
+        ? Number(retryAfterHeader)
+        : NaN;
+
+      const retryDelay =
+        Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+          ? Math.min(
+              retryAfterSeconds * 1000,
+              MAX_RETRY_AFTER_MS,
+            )
+          : RETRY_BASE_DELAY_MS * attempt;
+
+      console.warn(
+        `Gemini returned HTTP ${response.status}. ` +
+          `Retrying attempt ${attempt + 1}/${MAX_ATTEMPTS} ` +
+          `after ${retryDelay}ms.`,
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, retryDelay));
+
+      continue;
+    }
+
+    // Keep the reservation when the provider outcome is ambiguous.
     if (response.status === 408 || response.status >= 500) {
       throw new ProviderOutcomeUnknownError(
         `Gemini returned HTTP ${response.status}. Provider outcome is unknown.`,
@@ -272,7 +287,7 @@ async function fetchGeminiWithRetry(
     );
   }
 
-  throw new Error("Gemini rate limit retry attempts were exhausted.");
+  throw new Error("Gemini retry attempts were exhausted.");
 }
 
 export async function POST(request: NextRequest) {
@@ -364,9 +379,8 @@ export async function POST(request: NextRequest) {
       getPrompt(input.data.description),
     );
 
-    // A successful provider response may already have incurred
-    // a charge. Keep the reservation if usage or reconciliation
-    // subsequently becomes unavailable.
+    // A successful provider response may already have incurred a charge.
+    // Retain the reservation if usage or reconciliation becomes unavailable.
     budgetSettled = true;
 
     const geminiData = await geminiResponse.json();
@@ -449,12 +463,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(validated.data);
   } catch (error) {
     if (error instanceof ProviderOutcomeUnknownError) {
-      // Do not release the reservation when the provider may
-      // already have processed and charged for the request.
+      // Do not release the reservation when the provider may have processed it.
       budgetSettled = true;
       console.error("AI provider outcome unknown:", error.message);
     } else if (error instanceof Error && error.name === "AbortError") {
-      // Defensive handling if an AbortError escapes another layer.
       budgetSettled = true;
       console.error("AI Intake timed out; reservation retained.");
     } else {

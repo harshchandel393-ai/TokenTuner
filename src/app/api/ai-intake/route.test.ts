@@ -124,6 +124,7 @@ describe("POST /api/ai-intake", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it("retains the reservation when the network request fails", async () => {
@@ -163,7 +164,17 @@ describe("POST /api/ai-intake", () => {
     expect(mocks.reconcileAiBudget).not.toHaveBeenCalled();
   });
 
-  it("does not retry HTTP 503 and retains the reservation", async () => {
+  it("retries HTTP 503 three times and retains one reservation", async () => {
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      ((callback: TimerHandler) => {
+        if (typeof callback === "function") {
+          callback();
+        }
+
+        return 0 as unknown as ReturnType<typeof setTimeout>;
+      }) as unknown as typeof setTimeout,
+    );
+
     const fetchMock = vi.fn().mockResolvedValue(
       new Response("Provider unavailable", {
         status: 503,
@@ -175,7 +186,7 @@ describe("POST /api/ai-intake", () => {
     const response = await POST(createRequest());
 
     expect(response.status).toBe(502);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
 
     expect(mocks.reserveAiBudget).toHaveBeenCalledOnce();
     expect(mocks.releaseAiBudget).not.toHaveBeenCalled();
@@ -183,11 +194,61 @@ describe("POST /api/ai-intake", () => {
   });
 
   it("retries HTTP 429 and reconciles usage after success", async () => {
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      ((callback: TimerHandler) => {
+        if (typeof callback === "function") {
+          callback();
+        }
+
+        return 0 as unknown as ReturnType<typeof setTimeout>;
+      }) as unknown as typeof setTimeout,
+    );
+
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
         new Response("Rate limited", {
           status: 429,
+        }),
+      )
+      .mockResolvedValueOnce(createSuccessfulGeminiResponse());
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(createRequest());
+    const responseData = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(responseData.workloads).toHaveLength(1);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(mocks.reserveAiBudget).toHaveBeenCalledOnce();
+
+    expect(mocks.reconcileAiBudget).toHaveBeenCalledWith(
+      reservation,
+      10,
+      7,
+    );
+
+    expect(mocks.releaseAiBudget).not.toHaveBeenCalled();
+  });
+
+  it("retries HTTP 503 and succeeds when a later attempt works", async () => {
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      ((callback: TimerHandler) => {
+        if (typeof callback === "function") {
+          callback();
+        }
+
+        return 0 as unknown as ReturnType<typeof setTimeout>;
+      }) as unknown as typeof setTimeout,
+    );
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response("Provider unavailable", {
+          status: 503,
         }),
       )
       .mockResolvedValueOnce(createSuccessfulGeminiResponse());
